@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: grosira-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: grosira
+    ports:
+      - "5432:5432"
+    volumes:
+      - grosira-data:/var/lib/postgresql/data
+      # Skrip di folder ini dijalankan otomatis saat volume masih kosong.
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d grosira"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  grosira-data:

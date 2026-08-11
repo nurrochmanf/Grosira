@@ -1,0 +1,182 @@
+/* GROSIRA — lapisan tipis di atas Bootstrap.
+   Dua warna utama (navy + oranye), tipografi tebal, angka besar. */
+
+:root {
+  --navy: #10243f;
+  --navy-terang: #1c3a5e;
+  --oranye: #e8630a;
+  --oranye-lembut: #fdeadd;
+  --abu: #f1f4f8;
+  --garis: #dde3ec;
+
+  --bs-primary: var(--navy);
+  --bs-body-color: #1b2534;
+  --bs-body-bg: #f7f9fc;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bs-body-bg);
+}
+
+/* Angka transaksi selalu rata dan mudah dibandingkan sekilas */
+.angka {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.merek {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sisi {
+  background: var(--navy);
+  min-height: 100vh;
+  width: 232px;
+  flex-shrink: 0;
+}
+
+.sisi .nav-link {
+  color: #b8c6d9;
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.94rem;
+}
+
+.sisi .nav-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.sisi .nav-link.aktif {
+  color: #fff;
+  background: var(--oranye);
+  font-weight: 600;
+}
+
+.kartu {
+  background: #fff;
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+}
+
+.kartu-angka .label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7387a1;
+  font-weight: 600;
+}
+
+/* Angka besar memakai lebar digit alami; rata kolom hanya diperlukan di tabel. */
+.kartu-angka .nilai {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--navy);
+  line-height: 1.2;
+}
+
+/* Kartu angka yang bisa diklik menuju halaman rinciannya. */
+.kartu-tautan {
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kartu-tautan:hover {
+  border-color: var(--oranye);
+  box-shadow: 0 2px 10px rgba(16, 36, 63, 0.08);
+}
+
+.btn-oranye {
+  background: var(--oranye);
+  border-color: var(--oranye);
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-oranye:hover,
+.btn-oranye:focus {
+  background: #cf5708;
+  border-color: #cf5708;
+  color: #fff;
+}
+
+.lencana-offline {
+  background: var(--oranye);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Layar kasir: keranjang harus terbaca dari jarak satu meter */
+.baris-keranjang td {
+  vertical-align: middle;
+}
+
+.total-besar {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.hasil-cari {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.hasil-cari .item:hover {
+  background: var(--oranye-lembut);
+  cursor: pointer;
+}
+
+.tabel-rapi thead th {
+  background: var(--abu);
+  color: #55677f;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--garis);
+}
+
+.layar-masuk {
+  min-height: 100vh;
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-terang) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Struk kasir: lebar printer thermal 80mm */
+.struk {
+  width: 80mm;
+  max-width: 80mm;
+  margin: 0 auto;
+  padding: 8px;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  color: #000;
+  background: #fff;
+}
+
+.struk hr {
+  border-top: 1px dashed #000;
+  opacity: 1;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
