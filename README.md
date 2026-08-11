@@ -80,8 +80,25 @@ dotnet run --urls http://localhost:5080
 
 Swagger tersedia di `http://localhost:5080/swagger` saat mode Development.
 
-Sesuaikan `ConnectionStrings:Grosira` dan **ganti `Jwt:Key`** di `appsettings.json`
-sebelum dipakai di luar komputer sendiri.
+**Kredensial tidak ditaruh di `appsettings.json`.** Berkas itu ikut masuk repositori,
+jadi isinya hanya penanda tempat. Nilai sebenarnya diletakkan di berkas yang diabaikan
+git:
+
+```bash
+cd backend/Grosira.Api
+cp appsettings.Development.json.contoh appsettings.Development.json
+# lalu sesuaikan sandi basis data dan Jwt:Key di berkas hasil salinan
+```
+
+Saat dipasang di server, pakai variabel lingkungan — nilainya menimpa berkas mana pun:
+
+```bash
+ConnectionStrings__Grosira="Host=...;Database=grosira;Username=...;Password=..."
+Jwt__Key="<acak, minimal 32 karakter>"
+```
+
+`Jwt:Key` yang masih berisi penanda bawaan harus diganti sebelum aplikasi dipakai
+orang lain — kunci itu yang menentukan siapa saja yang bisa memalsukan sesi masuk.
 
 Saat pertama kali dijalankan, API membuat dua pengguna demo:
 

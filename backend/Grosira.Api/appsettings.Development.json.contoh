@@ -1,0 +1,12 @@
+{
+  "//": [
+    "Salin berkas ini menjadi appsettings.Development.json lalu sesuaikan isinya.",
+    "Berkas hasil salinan diabaikan git, jadi aman untuk menaruh kredensial asli."
+  ],
+  "ConnectionStrings": {
+    "Grosira": "Host=localhost;Port=5432;Database=grosira;Username=postgres;Password=postgres"
+  },
+  "Jwt": {
+    "Key": "kunci-pengembangan-lokal-minimal-32-karakter-ya!!"
+  }
+}
