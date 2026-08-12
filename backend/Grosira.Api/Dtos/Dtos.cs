@@ -5,6 +5,13 @@ public record MasukRequest(string Username, string Password);
 public record MasukResponse(string Token, DateTimeOffset Kedaluwarsa, PenggunaDto Pengguna);
 public record PenggunaDto(Guid Id, string Nama, string Username, string Peran, Guid CabangId, string CabangNama);
 
+/// <summary>Dipakai untuk mengisi saringan "kasir" pada laporan — hanya nama dan peran.</summary>
+public record PenggunaRingkasDto(Guid Id, string Nama, string Peran, bool Aktif);
+
+public record BuatPenggunaRequest(string Nama, string Username, string KataSandi, string Peran, bool Aktif);
+public record UbahPenggunaRequest(string Nama, string Peran, bool Aktif);
+public record GantiSandiRequest(string KataSandiBaru);
+
 // ---------- Cabang & Gudang ----------
 public record CabangRingkasDto(Guid Id, string Kode, string Nama);
 
@@ -61,7 +68,9 @@ public record BarisPenjualanDto(string Produk, string SatuanNama, decimal Qty,
 public record PenjualanDto(Guid Id, string Nomor, DateTimeOffset Waktu, string? Pelanggan,
     string Kasir, string MetodeBayar, decimal Subtotal, decimal Diskon, decimal Total,
     decimal Dibayar, decimal Kembalian, decimal LabaKotor, DateOnly? JatuhTempo,
-    List<BarisPenjualanDto> Baris);
+    List<BarisPenjualanDto> Baris, string Status, string? AlasanBatal);
+
+public record BatalkanPenjualanRequest(string Alasan);
 
 // ---------- Pelanggan ----------
 public record PelangganDto(Guid Id, string Kode, string Nama, string? Telepon, string? Alamat,
@@ -108,18 +117,24 @@ public record BarisHasilOpnameDto(string Produk, decimal QtySistem, decimal QtyF
     decimal Selisih, decimal NilaiSelisih);
 
 // ---------- Laporan ----------
+// Omzet dan LabaKotor adalah angka kotor (sebelum retur). Retur dipisahkan
+// sebagai kolomnya sendiri supaya pemilik melihat berapa yang kembali,
+// bukan hanya hasil akhirnya.
 public record RingkasanHarianDto(DateOnly Tanggal, int JumlahNota, decimal Omzet,
-    decimal LabaKotor, decimal Tunai, decimal NonTunai, decimal Tempo);
+    decimal LabaKotor, decimal Tunai, decimal NonTunai, decimal Tempo,
+    decimal Retur, decimal OmzetBersih, decimal LabaBersih);
 
 public record LabaProdukDto(string Produk, decimal QtyTerjual, string SatuanDasar,
-    decimal Omzet, decimal Hpp, decimal LabaKotor, decimal MarginPersen);
+    decimal Omzet, decimal Hpp, decimal LabaKotor, decimal MarginPersen,
+    decimal QtyDiretur, decimal NilaiRetur);
 
 public record StokMenipisDto(Guid ProdukId, string Kode, string Nama, decimal StokDasar,
     string SatuanDasar, decimal TitikPesanUlang, decimal UsulanBeliDasar);
 
 public record DasborDto(decimal OmzetHariIni, decimal LabaHariIni, int NotaHariIni,
     decimal PiutangTerbuka, decimal PiutangLewatTempo,
-    decimal HutangTerbuka, decimal HutangLewatTempo, int ProdukMenipis);
+    decimal HutangTerbuka, decimal HutangLewatTempo, int ProdukMenipis,
+    decimal ReturHariIni, decimal OmzetBersihHariIni, decimal LabaBersihHariIni);
 
 public record MetodeBayarDto(string Metode, int JumlahNota, decimal Nilai);
 
@@ -128,3 +143,54 @@ public record OmzetKategoriDto(string Kategori, decimal Omzet, decimal LabaKotor
 public record JamSibukDto(int Jam, int JumlahNota, decimal Omzet);
 
 public record PelangganTeratasDto(string Pelanggan, int JumlahNota, decimal Omzet, decimal LabaKotor);
+
+// ---------- Shift kasir ----------
+public record BukaShiftRequest(decimal ModalAwal, string? Catatan);
+public record TutupShiftRequest(decimal KasFisik, string? Catatan);
+
+/// <summary>
+/// Hitungan kas sebuah shift. Dipakai dua kali: sebagai pratinjau sebelum
+/// shift ditutup, dan sebagai cuplikan tetap setelah ditutup.
+/// </summary>
+public record RingkasanShiftDto(
+    Guid Id, string Nomor, string Kasir, DateTimeOffset DibukaPada, DateTimeOffset? DitutupPada,
+    string Status, decimal ModalAwal,
+    int JumlahNota, decimal PenjualanTunai, decimal PenjualanNontunai, decimal PenjualanTempo,
+    decimal SetoranPiutang, decimal ReturTunai, decimal KasMasuk, decimal KasKeluar,
+    decimal KasSistem, decimal? KasFisik, decimal? Selisih,
+    string? CatatanBuka, string? CatatanTutup);
+
+// ---------- Mutasi kas di luar penjualan ----------
+public record CatatKasRequest(string Jenis, string Kategori, decimal Jumlah, string Keterangan);
+
+public record KasMutasiDto(Guid Id, string Nomor, DateTimeOffset Waktu, string Jenis,
+    string Kategori, decimal Jumlah, string Keterangan, string Pencatat, bool DalamShift);
+
+// ---------- Retur ----------
+/// <summary>Satu baris nota beserta sisa kuantitas yang masih boleh diretur.</summary>
+public record BarisSumberReturDto(Guid BarisId, Guid ProdukId, string Produk, string SatuanNama,
+    decimal Qty, decimal QtyDiretur, decimal SisaQty, decimal HargaSatuan);
+
+public record SumberReturPenjualanDto(Guid PenjualanId, string Nomor, DateTimeOffset Waktu,
+    string? Pelanggan, string MetodeBayar, decimal Total, decimal SisaPiutang,
+    List<BarisSumberReturDto> Baris);
+
+public record SumberReturPembelianDto(Guid PembelianId, string Nomor, string Pemasok,
+    DateOnly Tanggal, string Status, decimal Total, decimal SisaHutang,
+    List<BarisSumberReturDto> Baris);
+
+public record BarisReturRequest(Guid BarisId, decimal Qty);
+
+public record BuatReturPenjualanRequest(Guid PenjualanId, string? Alasan, List<BarisReturRequest> Baris);
+public record BuatReturPembelianRequest(Guid PembelianId, string? Alasan, List<BarisReturRequest> Baris);
+
+public record BarisReturDto(string Produk, string SatuanNama, decimal Qty,
+    decimal HargaSatuan, decimal Subtotal);
+
+public record ReturPenjualanDto(Guid Id, string Nomor, string NomorNota, DateTimeOffset Waktu,
+    string? Pelanggan, string? Alasan, decimal Total, decimal LabaKoreksi,
+    decimal MengurangiPiutang, decimal DikembalikanTunai, List<BarisReturDto> Baris);
+
+public record ReturPembelianDto(Guid Id, string Nomor, string NomorPembelian, string Pemasok,
+    DateOnly Tanggal, string? Alasan, decimal Total, decimal MengurangiHutang,
+    List<BarisReturDto> Baris);

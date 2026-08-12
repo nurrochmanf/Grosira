@@ -6,6 +6,8 @@ import { bacaAntrean, pasangSinkronOtomatis, kirimAntrean } from '../lib/antrean
 const MENU = [
   { ke: '/kasir', label: 'Kasir', ikon: 'bi-upc-scan' },
   { ke: '/nota', label: 'Nota', ikon: 'bi-receipt' },
+  { ke: '/shift', label: 'Shift', ikon: 'bi-cash-coin' },
+  { ke: '/retur', label: 'Retur', ikon: 'bi-arrow-return-left' },
   { ke: '/dasbor', label: 'Dasbor', ikon: 'bi-speedometer2' },
   { ke: '/stok', label: 'Stok', ikon: 'bi-boxes' },
   { ke: '/gudang', label: 'Gudang', ikon: 'bi-building' },
@@ -15,12 +17,15 @@ const MENU = [
   { ke: '/pembelian', label: 'Pembelian', ikon: 'bi-truck' },
   { ke: '/piutang', label: 'Piutang', ikon: 'bi-journal-text' },
   { ke: '/hutang', label: 'Hutang', ikon: 'bi-cash-stack' },
-  { ke: '/laporan', label: 'Laporan', ikon: 'bi-graph-up' }
+  { ke: '/laporan', label: 'Laporan', ikon: 'bi-graph-up' },
+  // Hanya penyelia; disaring saat menyusun menu, bukan disembunyikan lewat CSS.
+  { ke: '/pengguna', label: 'Pengguna', ikon: 'bi-person-gear', peran: ['Pemilik', 'Admin'] }
 ]
 
 export default function Kerangka() {
   const navigate = useNavigate()
   const pengguna = ambilPengguna()
+  const menu = MENU.filter((m) => !m.peran || m.peran.includes(pengguna?.peran))
   const [daring, setDaring] = useState(navigator.onLine)
   const [antrean, setAntrean] = useState(bacaAntrean().length)
   const [kabar, setKabar] = useState(null)
@@ -73,7 +78,7 @@ export default function Kerangka() {
         <div className="text-white-50 small px-2 mb-4">{pengguna?.cabangNama}</div>
 
         <nav className="nav flex-column gap-1">
-          {MENU.map((m) => (
+          {menu.map((m) => (
             <NavLink
               key={m.ke}
               to={m.ke}
@@ -123,7 +128,7 @@ export default function Kerangka() {
         </div>
 
         <nav className="d-lg-none fixed-bottom bg-white border-top d-flex justify-content-around py-1">
-          {MENU.slice(0, 5).map((m) => (
+          {menu.slice(0, 5).map((m) => (
             <NavLink
               key={m.ke}
               to={m.ke}

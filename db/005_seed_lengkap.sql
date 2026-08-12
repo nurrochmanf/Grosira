@@ -18,7 +18,9 @@ BEGIN;
 
 SELECT setseed(0.42);
 
-TRUNCATE hutang_pembayaran, hutang, piutang_pembayaran, piutang,
+TRUNCATE retur_penjualan_baris, retur_penjualan,
+         retur_pembelian_baris, retur_pembelian, kas_mutasi, shift_kasir,
+         hutang_pembayaran, hutang, piutang_pembayaran, piutang,
          penjualan_baris, penjualan, pembelian_baris, pembelian,
          opname_baris, opname, kartu_stok, stok, aturan_harga,
          produk_satuan, produk, pelanggan, pemasok, gudang, kategori,

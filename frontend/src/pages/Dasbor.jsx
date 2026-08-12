@@ -50,8 +50,18 @@ export default function Dasbor() {
   const jamTersibuk = jam.reduce((a, b) => (b.jumlahNota > (a?.jumlahNota ?? -1) ? b : a), null)
 
   const kartu = [
-    { label: 'Omzet hari ini', nilai: rupiahRingkas(ringkas.omzetHariIni), utuh: rupiah(ringkas.omzetHariIni) },
-    { label: 'Laba kotor hari ini', nilai: rupiahRingkas(ringkas.labaHariIni), utuh: rupiah(ringkas.labaHariIni) },
+    {
+      label: 'Omzet hari ini', nilai: rupiahRingkas(ringkas.omzetBersihHariIni),
+      utuh: rupiah(ringkas.omzetBersihHariIni),
+      // Retur hanya disebut saat memang ada, supaya kartu tidak ramai tanpa perlu.
+      catatan: ringkas.returHariIni > 0
+        ? `setelah retur ${rupiahRingkas(ringkas.returHariIni)}`
+        : undefined
+    },
+    {
+      label: 'Laba kotor hari ini', nilai: rupiahRingkas(ringkas.labaBersihHariIni),
+      utuh: rupiah(ringkas.labaBersihHariIni)
+    },
     { label: 'Nota hari ini', nilai: angka(ringkas.notaHariIni) },
     {
       label: 'Piutang terbuka', nilai: rupiahRingkas(ringkas.piutangTerbuka),
@@ -109,7 +119,8 @@ export default function Dasbor() {
           <div className="kartu p-3 h-100">
             <h2 className="h6 mb-1">Omzet dan laba kotor 30 hari terakhir</h2>
             <p className="small text-secondary mb-3">
-              Jarak antara kedua garis adalah harga pokok yang terpakai.
+              Jarak antara kedua garis adalah harga pokok yang terpakai. Keduanya sudah
+              dikurangi retur pada hari retur itu terjadi.
             </p>
             <div style={{ height: 280 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -135,12 +146,12 @@ export default function Dasbor() {
                   />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Line
-                    type="monotone" dataKey="omzet" name="Omzet"
+                    type="monotone" dataKey="omzetBersih" name="Omzet"
                     stroke={DERET[0]} strokeWidth={MARK.tebalGaris} dot={false}
                     activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
                   />
                   <Line
-                    type="monotone" dataKey="labaKotor" name="Laba kotor"
+                    type="monotone" dataKey="labaBersih" name="Laba kotor"
                     stroke={DERET[1]} strokeWidth={MARK.tebalGaris} dot={false}
                     activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
                   />

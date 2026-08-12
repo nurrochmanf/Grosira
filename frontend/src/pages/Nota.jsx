@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
-import { api, rupiah, angka, waktu } from '../lib/api'
+import { api, rupiah, angka, waktu, ambilPengguna } from '../lib/api'
 
 export default function Nota() {
+  const pengguna = ambilPengguna()
+  // Pembatalan menghapus penjualan dari seluruh laporan, jadi hanya penyelia.
+  const bolehBatal = pengguna?.peran === 'Pemilik' || pengguna?.peran === 'Admin'
+
   const [daftar, setDaftar] = useState([])
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const [detail, setDetail] = useState(null)
+  const [batal, setBatal] = useState(null)
+  const [alasanBatal, setAlasanBatal] = useState('')
   const [galat, setGalat] = useState(null)
+  const [pesan, setPesan] = useState(null)
 
   async function muat(filtrDari = dari, filtrSampai = sampai) {
     setGalat(null)
@@ -14,8 +21,27 @@ export default function Nota() {
       const q = new URLSearchParams()
       if (filtrDari) q.set('dari', filtrDari)
       if (filtrSampai) q.set('sampai', filtrSampai)
+      // Nota batal tetap ditampilkan di sini — jejaknya justru yang perlu terlihat.
+      q.set('termasukBatal', 'true')
       q.set('batas', '200')
       setDaftar(await api(`/api/penjualan?${q.toString()}`))
+    } catch (e) {
+      setGalat(e.message)
+    }
+  }
+
+  async function batalkanNota() {
+    setGalat(null)
+    try {
+      const hasil = await api(`/api/penjualan/${batal.id}/batal`, {
+        method: 'POST',
+        body: { alasan: alasanBatal }
+      })
+      setPesan(`Nota ${hasil.nomor} dibatalkan. Barangnya sudah dikembalikan ke stok.`)
+      setBatal(null)
+      setAlasanBatal('')
+      setDetail(null)
+      muat()
     } catch (e) {
       setGalat(e.message)
     }
@@ -75,6 +101,7 @@ export default function Nota() {
       </div>
 
       {galat && <div className="alert alert-danger py-2 small">{galat}</div>}
+      {pesan && <div className="alert alert-success py-2 small">{pesan}</div>}
 
       <div className="kartu">
         <div className="table-responsive">
@@ -88,33 +115,56 @@ export default function Nota() {
                 <th>Metode</th>
                 <th className="text-end">Total</th>
                 <th className="text-end">Laba kotor</th>
+                <th style={{ width: 110 }} />
               </tr>
             </thead>
             <tbody>
               {daftar.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-secondary py-4">
+                  <td colSpan={8} className="text-center text-secondary py-4">
                     Belum ada nota pada rentang ini.
                   </td>
                 </tr>
               )}
-              {daftar.map((n) => (
-                <tr key={n.id}>
-                  <td>
-                    <button className="btn btn-sm btn-link p-0 fw-semibold" onClick={() => setDetail(n)}>
-                      {n.nomor}
-                    </button>
-                  </td>
-                  <td className="small">{waktu(n.waktu)}</td>
-                  <td>{n.pelanggan || 'Umum'}</td>
-                  <td>{n.kasir}</td>
-                  <td>
-                    <span className="badge text-bg-secondary">{n.metodeBayar}</span>
-                  </td>
-                  <td className="text-end angka">{rupiah(n.total)}</td>
-                  <td className="text-end angka">{rupiah(n.labaKotor)}</td>
-                </tr>
-              ))}
+              {daftar.map((n) => {
+                const dibatalkan = n.status === 'Batal'
+                return (
+                  <tr key={n.id} className={dibatalkan ? 'text-secondary' : ''}>
+                    <td>
+                      <button
+                        className={`btn btn-sm btn-link p-0 fw-semibold ${
+                          dibatalkan ? 'text-secondary text-decoration-line-through' : ''
+                        }`}
+                        onClick={() => setDetail(n)}
+                      >
+                        {n.nomor}
+                      </button>
+                      {dibatalkan && <span className="badge text-bg-danger ms-2">Batal</span>}
+                    </td>
+                    <td className="small">{waktu(n.waktu)}</td>
+                    <td>{n.pelanggan || 'Umum'}</td>
+                    <td>{n.kasir}</td>
+                    <td>
+                      <span className="badge text-bg-secondary">{n.metodeBayar}</span>
+                    </td>
+                    <td className="text-end angka">{rupiah(n.total)}</td>
+                    <td className="text-end angka">{dibatalkan ? '—' : rupiah(n.labaKotor)}</td>
+                    <td className="text-end">
+                      {bolehBatal && !dibatalkan && (
+                        <button
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => {
+                            setBatal(n)
+                            setAlasanBatal('')
+                          }}
+                        >
+                          Batalkan
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -132,6 +182,14 @@ export default function Nota() {
                 <div className="small text-secondary mb-2">
                   {waktu(detail.waktu)} · Kasir {detail.kasir} · {detail.pelanggan || 'Pembeli umum'}
                 </div>
+
+                {detail.status === 'Batal' && (
+                  <div className="alert alert-danger py-2 small">
+                    <strong>Nota ini dibatalkan.</strong>
+                    {detail.alasanBatal ? ` Alasan: ${detail.alasanBatal}` : ''} Barangnya sudah
+                    dikembalikan ke stok dan nota ini tidak dihitung di laporan mana pun.
+                  </div>
+                )}
 
                 <table className="table tabel-rapi align-middle mb-3">
                   <thead>
@@ -189,6 +247,68 @@ export default function Nota() {
                 </button>
                 <button className="btn btn-oranye" onClick={() => cetakUlang(detail.id)}>
                   Cetak ulang
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Pembatalan nota ---------- */}
+      {batal && (
+        <div className="modal d-block" style={{ background: 'rgba(16,36,63,.5)' }}>
+          <div className="modal-dialog">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h2 className="h6 modal-title">Batalkan nota {batal.nomor}</h2>
+                <button className="btn-close" onClick={() => setBatal(null)} />
+              </div>
+              <div className="modal-body">
+                <p className="small text-secondary">
+                  Pembatalan dipakai untuk nota yang <em>salah dicatat</em> — bukan untuk barang
+                  yang dikembalikan pembeli. Kalau barangnya memang kembali ke rak, catat
+                  sebagai retur supaya nilainya terlihat di laporan.
+                </p>
+
+                <table className="table tabel-rapi align-middle mb-3">
+                  <tbody>
+                    <tr>
+                      <td className="text-secondary">Total nota</td>
+                      <td className="text-end angka">{rupiah(batal.total)}</td>
+                    </tr>
+                    <tr>
+                      <td className="text-secondary">Cara bayar</td>
+                      <td className="text-end">{batal.metodeBayar}</td>
+                    </tr>
+                    <tr>
+                      <td className="text-secondary">Jumlah barang</td>
+                      <td className="text-end angka">{angka(batal.baris.length)} jenis</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <label className="form-label small fw-semibold">Alasan pembatalan</label>
+                <textarea
+                  className="form-control"
+                  rows={2}
+                  value={alasanBatal}
+                  onChange={(e) => setAlasanBatal(e.target.value)}
+                  placeholder="Misal: barang terpindai dua kali."
+                />
+                <p className="small text-secondary mt-2 mb-0">
+                  Alasan dan nama pembatalnya disimpan bersama nota.
+                </p>
+              </div>
+              <div className="modal-footer">
+                <button className="btn btn-outline-secondary" onClick={() => setBatal(null)}>
+                  Jangan batalkan
+                </button>
+                <button
+                  className="btn btn-danger"
+                  onClick={batalkanNota}
+                  disabled={alasanBatal.trim() === ''}
+                >
+                  Batalkan nota
                 </button>
               </div>
             </div>

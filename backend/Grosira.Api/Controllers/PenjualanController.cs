@@ -74,16 +74,43 @@ public class PenjualanController : ControllerBase
         return Ok(new { berhasil, gagal });
     }
 
+    /// <summary>
+    /// Membatalkan nota yang salah dicatat. Hanya Pemilik dan Admin — pembatalan
+    /// menghapus penjualan dari seluruh laporan, jadi tidak boleh berada di tangan
+    /// orang yang membuat notanya sendiri.
+    /// </summary>
+    [HttpPost("{id:guid}/batal")]
+    [Authorize(Roles = "Pemilik,Admin")]
+    public async Task<ActionResult<PenjualanDto>> Batalkan(Guid id, BatalkanPenjualanRequest req,
+        CancellationToken ct)
+    {
+        try
+        {
+            var hasil = await _penjualan.BatalkanAsync(id, PenggunaSaatIni.CabangId(User),
+                PenggunaSaatIni.Id(User), req.Alasan, ct);
+            return Ok(LayananPenjualan.KeDto(hasil));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { pesan = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Riwayat nota. Nota batal disembunyikan secara bawaan supaya pemakaian lain
+    /// — misalnya memilih nota untuk diretur — tidak perlu menyaringnya sendiri.
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<List<PenjualanDto>>> Daftar(
         [FromQuery] DateOnly? dari, [FromQuery] DateOnly? sampai,
+        [FromQuery] bool termasukBatal = false,
         [FromQuery] int batas = 50, CancellationToken ct = default)
     {
         var cabangId = PenggunaSaatIni.CabangId(User);
         var q = _db.Penjualan.AsNoTracking()
             .Include(p => p.Baris).ThenInclude(b => b.Produk)
             .Include(p => p.Pelanggan).Include(p => p.Kasir)
-            .Where(p => p.CabangId == cabangId && p.Status == "Selesai");
+            .Where(p => p.CabangId == cabangId && (termasukBatal || p.Status == "Selesai"));
 
         if (dari is not null)
         {

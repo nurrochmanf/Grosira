@@ -21,6 +21,9 @@ import Pelanggan from './pages/Pelanggan'
 import Pemasok from './pages/Pemasok'
 import Produk from './pages/Produk'
 import Struk from './pages/Struk'
+import Shift from './pages/Shift'
+import Retur from './pages/Retur'
+import Pengguna from './pages/Pengguna'
 import { ambilToken } from './lib/api'
 
 function Terlindungi({ children }) {
@@ -51,6 +54,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route index element={<Navigate to="/kasir" replace />} />
           <Route path="kasir" element={<Kasir />} />
           <Route path="nota" element={<Nota />} />
+          <Route path="shift" element={<Shift />} />
+          <Route path="retur" element={<Retur />} />
           <Route path="dasbor" element={<Dasbor />} />
           <Route path="stok" element={<Stok />} />
           <Route path="gudang" element={<Gudang />} />
@@ -61,6 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="piutang" element={<Piutang />} />
           <Route path="hutang" element={<Hutang />} />
           <Route path="laporan" element={<Laporan />} />
+          <Route path="pengguna" element={<Pengguna />} />
         </Route>
         <Route path="*" element={<Navigate to="/kasir" replace />} />
       </Routes>

@@ -172,6 +172,10 @@ public class Penjualan
     public DateOnly? JatuhTempo { get; set; }
     public string Status { get; set; } = "Selesai";
     public string? IdempotencyKey { get; set; }
+    public Guid? ShiftId { get; set; }
+    public string? AlasanBatal { get; set; }
+    public Guid? DibatalkanOleh { get; set; }
+    public DateTimeOffset? DibatalkanPada { get; set; }
     public DateTimeOffset DibuatPada { get; set; }
 
     public Pelanggan? Pelanggan { get; set; }
@@ -298,4 +302,130 @@ public class HutangPembayaran
     public string? Catatan { get; set; }
     public Guid? DicatatOleh { get; set; }
     public DateTimeOffset DibuatPada { get; set; }
+}
+
+/// <summary>Satu periode jaga kasir: dari modal awal sampai kas dihitung dan diserahkan.</summary>
+public class ShiftKasir
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid PenggunaId { get; set; }
+    public DateTimeOffset DibukaPada { get; set; }
+    public DateTimeOffset? DitutupPada { get; set; }
+    public decimal ModalAwal { get; set; }
+
+    public decimal? KasSistem { get; set; }
+    public decimal? KasFisik { get; set; }
+    public decimal? Selisih { get; set; }
+
+    public int JumlahNota { get; set; }
+    public decimal PenjualanTunai { get; set; }
+    public decimal PenjualanNontunai { get; set; }
+    public decimal PenjualanTempo { get; set; }
+    public decimal SetoranPiutang { get; set; }
+    public decimal ReturTunai { get; set; }
+    public decimal KasMasuk { get; set; }
+    public decimal KasKeluar { get; set; }
+
+    public string? CatatanBuka { get; set; }
+    public string? CatatanTutup { get; set; }
+    public Guid? DitutupOleh { get; set; }
+    public string Status { get; set; } = "Terbuka";     // Terbuka | Ditutup
+
+    public Pengguna? Pengguna { get; set; }
+}
+
+/// <summary>Uang keluar-masuk laci yang bukan berasal dari penjualan.</summary>
+public class KasMutasi
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid? ShiftId { get; set; }
+    public DateTimeOffset Waktu { get; set; }
+    public string Jenis { get; set; } = "Keluar";      // Masuk | Keluar
+    public string Kategori { get; set; } = "Lainnya";  // Operasional | Kasbon | Setoran | Modal | Lainnya
+    public decimal Jumlah { get; set; }
+    public string Keterangan { get; set; } = "";
+    public Guid? DicatatOleh { get; set; }
+    public DateTimeOffset DibuatPada { get; set; }
+
+    public Pengguna? Pencatat { get; set; }
+}
+
+public class ReturPenjualan
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid PenjualanId { get; set; }
+    public Guid? ShiftId { get; set; }
+    public DateTimeOffset Waktu { get; set; }
+    public string? Alasan { get; set; }
+
+    public decimal Total { get; set; }
+    public decimal HppTotal { get; set; }
+    public decimal LabaKoreksi { get; set; }
+    public decimal MengurangiPiutang { get; set; }
+    public decimal DikembalikanTunai { get; set; }
+
+    public Guid? DibuatOleh { get; set; }
+    public DateTimeOffset DibuatPada { get; set; }
+
+    public Penjualan? Penjualan { get; set; }
+    public List<ReturPenjualanBaris> Baris { get; set; } = new();
+}
+
+public class ReturPenjualanBaris
+{
+    public Guid Id { get; set; }
+    public Guid ReturId { get; set; }
+    public Guid PenjualanBarisId { get; set; }
+    public Guid ProdukId { get; set; }
+    public string SatuanNama { get; set; } = "pcs";
+    public decimal Faktor { get; set; } = 1;
+    public decimal Qty { get; set; }
+    public decimal QtyDasar { get; set; }
+    public decimal HargaSatuan { get; set; }
+    public decimal Subtotal { get; set; }
+    public decimal HppDasar { get; set; }
+    public decimal LabaKoreksi { get; set; }
+    public Produk? Produk { get; set; }
+}
+
+public class ReturPembelian
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid PembelianId { get; set; }
+    public Guid PemasokId { get; set; }
+    public DateOnly Tanggal { get; set; }
+    public string? Alasan { get; set; }
+
+    public decimal Total { get; set; }
+    public decimal MengurangiHutang { get; set; }
+
+    public Guid? DibuatOleh { get; set; }
+    public DateTimeOffset DibuatPada { get; set; }
+
+    public Pemasok? Pemasok { get; set; }
+    public Pembelian? Pembelian { get; set; }
+    public List<ReturPembelianBaris> Baris { get; set; } = new();
+}
+
+public class ReturPembelianBaris
+{
+    public Guid Id { get; set; }
+    public Guid ReturId { get; set; }
+    public Guid PembelianBarisId { get; set; }
+    public Guid ProdukId { get; set; }
+    public string SatuanNama { get; set; } = "pcs";
+    public decimal Faktor { get; set; } = 1;
+    public decimal Qty { get; set; }
+    public decimal QtyDasar { get; set; }
+    public decimal HargaSatuan { get; set; }
+    public decimal Subtotal { get; set; }
+    public Produk? Produk { get; set; }
 }

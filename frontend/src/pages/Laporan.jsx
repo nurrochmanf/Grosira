@@ -26,9 +26,11 @@ export default function Laporan() {
   const [dari, setDari] = useState(awal.dari)
   const [sampai, setSampai] = useState(awal.sampai)
   const [produkId, setProdukId] = useState('')
+  const [penggunaId, setPenggunaId] = useState('')
   const [hariMati, setHariMati] = useState(60)
 
   const [daftarProduk, setDaftarProduk] = useState([])
+  const [daftarPengguna, setDaftarPengguna] = useState([])
   const [harian, setHarian] = useState([])
   const [metode, setMetode] = useState([])
   const [labaProduk, setLabaProduk] = useState([])
@@ -41,11 +43,12 @@ export default function Laporan() {
 
   useEffect(() => {
     api('/api/produk?batas=200').then(setDaftarProduk).catch(() => {})
+    api('/api/pengguna').then(setDaftarPengguna).catch(() => {})
   }, [])
 
   useEffect(() => {
     let batal = false
-    const q = `dari=${dari}&sampai=${sampai}`
+    const q = `dari=${dari}&sampai=${sampai}${penggunaId ? `&penggunaId=${penggunaId}` : ''}`
     setMemuat(true)
     setGalat(null)
 
@@ -68,7 +71,7 @@ export default function Laporan() {
     return () => {
       batal = true
     }
-  }, [tab, dari, sampai, produkId, hariMati])
+  }, [tab, dari, sampai, produkId, penggunaId, hariMati])
 
   function pakaiPraset(hari) {
     const r = rentangHariTerakhir(hari)
@@ -86,37 +89,47 @@ export default function Laporan() {
           laba: t.laba + h.labaKotor,
           tunai: t.tunai + h.tunai,
           nonTunai: t.nonTunai + h.nonTunai,
-          tempo: t.tempo + h.tempo
+          tempo: t.tempo + h.tempo,
+          retur: t.retur + h.retur,
+          omzetBersih: t.omzetBersih + h.omzetBersih,
+          labaBersih: t.labaBersih + h.labaBersih
         }),
-        { nota: 0, omzet: 0, laba: 0, tunai: 0, nonTunai: 0, tempo: 0 }
+        { nota: 0, omzet: 0, laba: 0, tunai: 0, nonTunai: 0, tempo: 0, retur: 0, omzetBersih: 0, labaBersih: 0 }
       ),
     [harian]
   )
-  const margin = total.omzet === 0 ? 0 : (total.laba / total.omzet) * 100
-  const rataNota = total.nota === 0 ? 0 : total.omzet / total.nota
+  // Margin dan rata-rata memakai angka setelah retur: barang yang balik lagi
+  // tidak pernah benar-benar menjadi omzet.
+  const margin = total.omzetBersih === 0 ? 0 : (total.labaBersih / total.omzetBersih) * 100
+  const rataNota = total.nota === 0 ? 0 : total.omzetBersih / total.nota
   const totalMetode = metode.reduce((t, m) => t + m.nilai, 0)
+  const namaKasir = daftarPengguna.find((p) => p.id === penggunaId)?.nama
 
   function cetakRingkasan() {
     eksporPdf({
       judul: 'Ringkasan Penjualan',
       subjudul: `Rekap harian ${rentang}`,
       cabang: pengguna?.cabangNama,
-      saringan: [['Rentang', rentang]],
+      saringan: [['Rentang', rentang], ['Kasir', namaKasir || 'Semua kasir']],
       ringkasan: [
         ['Jumlah nota', angka(total.nota)],
-        ['Omzet', rupiah(total.omzet)],
-        ['Laba kotor', rupiah(total.laba)],
+        ['Omzet kotor', rupiah(total.omzet)],
+        ['Retur', rupiah(total.retur)],
+        ['Omzet bersih', rupiah(total.omzetBersih)],
+        ['Laba bersih', rupiah(total.labaBersih)],
         ['Margin', `${angka(margin, 1)}%`],
         ['Rata-rata per nota', rupiah(rataNota)]
       ],
-      kolom: ['Tanggal', 'Nota', 'Omzet', 'Laba kotor', 'Tunai', 'QRIS/Transfer', 'Tempo'],
+      kolom: ['Tanggal', 'Nota', 'Omzet', 'Retur', 'Omzet bersih', 'Laba bersih',
+        'Tunai', 'QRIS/Transfer', 'Tempo'],
       baris: [...harian]
         .reverse()
         .map((h) => [
-          tanggal(h.tanggal), angka(h.jumlahNota), rupiah(h.omzet), rupiah(h.labaKotor),
+          tanggal(h.tanggal), angka(h.jumlahNota), rupiah(h.omzet), rupiah(h.retur),
+          rupiah(h.omzetBersih), rupiah(h.labaBersih),
           rupiah(h.tunai), rupiah(h.nonTunai), rupiah(h.tempo)
         ]),
-      perataanKanan: [1, 2, 3, 4, 5, 6],
+      perataanKanan: [1, 2, 3, 4, 5, 6, 7, 8],
       namaBerkas: `ringkasan-penjualan-${dari}-sd-${sampai}.pdf`
     })
   }
@@ -127,18 +140,24 @@ export default function Laporan() {
       judul: 'Laba per Barang',
       subjudul: `Laba kotor per barang ${rentang}`,
       cabang: pengguna?.cabangNama,
-      saringan: [['Rentang', rentang], ['Barang', namaProduk || 'Semua barang']],
+      saringan: [
+        ['Rentang', rentang],
+        ['Barang', namaProduk || 'Semua barang'],
+        ['Kasir', namaKasir || 'Semua kasir']
+      ],
       ringkasan: [
         ['Jenis barang', angka(labaProduk.length)],
-        ['Omzet', rupiah(labaProduk.reduce((t, p) => t + p.omzet, 0))],
+        ['Omzet setelah retur', rupiah(labaProduk.reduce((t, p) => t + p.omzet, 0))],
+        ['Nilai retur', rupiah(labaProduk.reduce((t, p) => t + p.nilaiRetur, 0))],
         ['Laba kotor', rupiah(labaProduk.reduce((t, p) => t + p.labaKotor, 0))]
       ],
-      kolom: ['Barang', 'Terjual', 'Omzet', 'Harga pokok', 'Laba kotor', 'Margin'],
+      kolom: ['Barang', 'Terjual', 'Diretur', 'Omzet', 'Harga pokok', 'Laba kotor', 'Margin'],
       baris: labaProduk.map((p) => [
-        p.produk, `${angka(p.qtyTerjual, 2)} ${p.satuanDasar}`, rupiah(p.omzet),
-        rupiah(p.hpp), rupiah(p.labaKotor), `${angka(p.marginPersen, 1)}%`
+        p.produk, `${angka(p.qtyTerjual, 2)} ${p.satuanDasar}`,
+        p.qtyDiretur > 0 ? `${angka(p.qtyDiretur, 2)} ${p.satuanDasar}` : '—',
+        rupiah(p.omzet), rupiah(p.hpp), rupiah(p.labaKotor), `${angka(p.marginPersen, 1)}%`
       ]),
-      perataanKanan: [1, 2, 3, 4, 5],
+      perataanKanan: [1, 2, 3, 4, 5, 6],
       namaBerkas: `laba-barang-${dari}-sd-${sampai}.pdf`
     })
   }
@@ -251,6 +270,21 @@ export default function Laporan() {
                 </select>
               </div>
             )}
+            <div className="col-12 col-md-3">
+              <label className="form-label small fw-semibold">Kasir</label>
+              <select
+                className="form-select"
+                value={penggunaId}
+                onChange={(e) => setPenggunaId(e.target.value)}
+              >
+                <option value="">Semua kasir</option>
+                {daftarPengguna.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama} · {p.peran}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
       </div>
@@ -264,8 +298,9 @@ export default function Laporan() {
           <div className="row g-3 mb-3">
             {[
               ['Jumlah nota', angka(total.nota), null],
-              ['Omzet', rupiahRingkas(total.omzet), rupiah(total.omzet)],
-              ['Laba kotor', rupiahRingkas(total.laba), rupiah(total.laba)],
+              ['Omzet bersih', rupiahRingkas(total.omzetBersih), rupiah(total.omzetBersih)],
+              ['Retur', rupiahRingkas(total.retur), rupiah(total.retur)],
+              ['Laba bersih', rupiahRingkas(total.labaBersih), rupiah(total.labaBersih)],
               ['Margin', `${angka(margin, 1)}%`, null],
               ['Rata-rata per nota', rupiahRingkas(rataNota), rupiah(rataNota)]
             ].map(([label, nilai, utuh]) => (
@@ -307,12 +342,12 @@ export default function Laporan() {
                       />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Line
-                        type="monotone" dataKey="omzet" name="Omzet"
+                        type="monotone" dataKey="omzetBersih" name="Omzet bersih"
                         stroke={DERET[0]} strokeWidth={MARK.tebalGaris} dot={false}
                         activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
                       />
                       <Line
-                        type="monotone" dataKey="labaKotor" name="Laba kotor"
+                        type="monotone" dataKey="labaBersih" name="Laba bersih"
                         stroke={DERET[1]} strokeWidth={MARK.tebalGaris} dot={false}
                         activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }}
                       />
@@ -378,7 +413,9 @@ export default function Laporan() {
                   <th>Tanggal</th>
                   <th className="text-end">Nota</th>
                   <th className="text-end">Omzet</th>
-                  <th className="text-end">Laba kotor</th>
+                  <th className="text-end">Retur</th>
+                  <th className="text-end">Omzet bersih</th>
+                  <th className="text-end">Laba bersih</th>
                   <th className="text-end">Tunai</th>
                   <th className="text-end">QRIS/Transfer</th>
                   <th className="text-end">Tempo</th>
@@ -387,7 +424,7 @@ export default function Laporan() {
               <tbody>
                 {harian.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="text-center text-secondary py-4">
+                    <td colSpan={9} className="text-center text-secondary py-4">
                       Belum ada penjualan pada rentang ini.
                     </td>
                   </tr>
@@ -396,8 +433,12 @@ export default function Laporan() {
                   <tr key={h.tanggal}>
                     <td>{tanggal(h.tanggal)}</td>
                     <td className="text-end angka">{angka(h.jumlahNota)}</td>
-                    <td className="text-end angka fw-semibold">{rupiah(h.omzet)}</td>
-                    <td className="text-end angka text-success">{rupiah(h.labaKotor)}</td>
+                    <td className="text-end angka">{rupiah(h.omzet)}</td>
+                    <td className="text-end angka text-danger">
+                      {h.retur > 0 ? `-${rupiah(h.retur)}` : '—'}
+                    </td>
+                    <td className="text-end angka fw-semibold">{rupiah(h.omzetBersih)}</td>
+                    <td className="text-end angka text-success">{rupiah(h.labaBersih)}</td>
                     <td className="text-end angka">{rupiah(h.tunai)}</td>
                     <td className="text-end angka">{rupiah(h.nonTunai)}</td>
                     <td className="text-end angka">{rupiah(h.tempo)}</td>
@@ -410,7 +451,9 @@ export default function Laporan() {
                     <td>Total</td>
                     <td className="text-end angka">{angka(total.nota)}</td>
                     <td className="text-end angka">{rupiah(total.omzet)}</td>
-                    <td className="text-end angka">{rupiah(total.laba)}</td>
+                    <td className="text-end angka">{total.retur > 0 ? `-${rupiah(total.retur)}` : '—'}</td>
+                    <td className="text-end angka">{rupiah(total.omzetBersih)}</td>
+                    <td className="text-end angka">{rupiah(total.labaBersih)}</td>
                     <td className="text-end angka">{rupiah(total.tunai)}</td>
                     <td className="text-end angka">{rupiah(total.nonTunai)}</td>
                     <td className="text-end angka">{rupiah(total.tempo)}</td>
@@ -466,11 +509,17 @@ export default function Laporan() {
           )}
 
           <div className="kartu table-responsive">
+            <p className="small text-secondary p-3 mb-0">
+              Angka terjual, omzet, dan laba di tabel ini sudah dikurangi retur — barang yang
+              kembali tidak pernah benar-benar menghasilkan. Kolom &ldquo;Diretur&rdquo;
+              memperlihatkan berapa yang kembali.
+            </p>
             <table className="table tabel-rapi mb-0">
               <thead>
                 <tr>
                   <th>Barang</th>
                   <th className="text-end">Terjual</th>
+                  <th className="text-end">Diretur</th>
                   <th className="text-end">Omzet</th>
                   <th className="text-end">Harga pokok</th>
                   <th className="text-end">Laba kotor</th>
@@ -480,7 +529,7 @@ export default function Laporan() {
               <tbody>
                 {labaProduk.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="text-center text-secondary py-4">
+                    <td colSpan={7} className="text-center text-secondary py-4">
                       Belum ada penjualan pada saringan ini.
                     </td>
                   </tr>
@@ -490,6 +539,9 @@ export default function Laporan() {
                     <td className="fw-semibold">{p.produk}</td>
                     <td className="text-end angka">
                       {angka(p.qtyTerjual, 2)} {p.satuanDasar}
+                    </td>
+                    <td className="text-end angka text-danger">
+                      {p.qtyDiretur > 0 ? `${angka(p.qtyDiretur, 2)} ${p.satuanDasar}` : '—'}
                     </td>
                     <td className="text-end angka">{rupiah(p.omzet)}</td>
                     <td className="text-end angka text-secondary">{rupiah(p.hpp)}</td>

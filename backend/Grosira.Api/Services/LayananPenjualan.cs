@@ -15,9 +15,11 @@ public class LayananPenjualan
     private readonly LayananStok _stok;
     private readonly LayananHarga _harga;
     private readonly LayananPenomoran _nomor;
+    private readonly LayananShift _shift;
 
-    public LayananPenjualan(GrosiraDbContext db, LayananStok stok, LayananHarga harga, LayananPenomoran nomor)
-        => (_db, _stok, _harga, _nomor) = (db, stok, harga, nomor);
+    public LayananPenjualan(GrosiraDbContext db, LayananStok stok, LayananHarga harga,
+        LayananPenomoran nomor, LayananShift shift)
+        => (_db, _stok, _harga, _nomor, _shift) = (db, stok, harga, nomor, shift);
 
     public async Task<Penjualan> BuatAsync(BuatPenjualanRequest req, Guid cabangId, Guid kasirId,
         CancellationToken ct = default)
@@ -37,6 +39,11 @@ public class LayananPenjualan
         if (req.MetodeBayar == "Tempo" && req.PelangganId is null)
             throw new InvalidOperationException("Penjualan tempo harus memilih pelanggan.");
 
+        // Nota menempel ke shift yang sedang dipegang kasir. Bila kasir belum
+        // membuka shift, nota tetap tersimpan tanpa shift — penjualan tidak boleh
+        // terhalang oleh urusan administrasi kas.
+        var shiftAktif = await _shift.AktifAsync(kasirId, ct);
+
         await using var trx = await _db.Database.BeginTransactionAsync(ct);
 
         var penjualan = new Penjualan
@@ -51,6 +58,7 @@ public class LayananPenjualan
             Diskon = req.Diskon,
             Dibayar = req.Dibayar,
             IdempotencyKey = req.IdempotencyKey,
+            ShiftId = shiftAktif?.Id,
             DibuatPada = DateTimeOffset.UtcNow,
             Status = "Selesai"
         };
@@ -169,10 +177,76 @@ public class LayananPenjualan
             .FirstAsync(p => p.Id == penjualan.Id, ct);
     }
 
+    /// <summary>
+    /// Membatalkan nota: barang kembali ke stok, piutangnya dihapuskan, dan nota
+    /// ditandai batal beserta alasan serta siapa yang membatalkan.
+    ///
+    /// Berbeda dari retur. Retur berarti barang benar-benar kembali ke rak dan
+    /// tercatat sebagai nilai yang kembali; pembatalan berarti transaksinya tidak
+    /// pernah terjadi, jadi tidak boleh muncul di laporan retur. Karena itu nota
+    /// yang sudah pernah diretur tidak bisa dibatalkan — retur itu sudah menjadi
+    /// kejadian tersendiri yang harus ditelusuri, bukan dihapus.
+    /// </summary>
+    public async Task<Penjualan> BatalkanAsync(Guid penjualanId, Guid cabangId, Guid olehId,
+        string alasan, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(alasan))
+            throw new InvalidOperationException(
+                "Alasan pembatalan wajib diisi — pembatalan adalah titik yang paling perlu ditelusuri.");
+
+        var penjualan = await _db.Penjualan.Include(p => p.Baris).ThenInclude(b => b.Produk)
+            .FirstOrDefaultAsync(p => p.Id == penjualanId && p.CabangId == cabangId, ct)
+            ?? throw new InvalidOperationException("Nota tidak ditemukan di cabang ini.");
+
+        if (penjualan.Status == "Batal")
+            throw new InvalidOperationException($"Nota {penjualan.Nomor} sudah dibatalkan sebelumnya.");
+
+        if (await _db.ReturPenjualan.AnyAsync(r => r.PenjualanId == penjualan.Id, ct))
+            throw new InvalidOperationException(
+                $"Nota {penjualan.Nomor} sudah pernah diretur, jadi tidak bisa dibatalkan. " +
+                "Pembatalan dipakai untuk nota yang salah dicatat, bukan untuk membatalkan retur.");
+
+        var piutang = await _db.Piutang
+            .FirstOrDefaultAsync(p => p.PenjualanId == penjualan.Id && p.Status != "Batal", ct);
+
+        // Uang yang sudah masuk tidak bisa dianggap tidak pernah ada. Kalau
+        // pelanggan sudah membayar sebagian, koreksinya lewat retur, bukan pembatalan.
+        if (piutang is not null && piutang.Terbayar > 0)
+            throw new InvalidOperationException(
+                $"Piutang nota {penjualan.Nomor} sudah dibayar Rp {piutang.Terbayar:N0}. " +
+                "Nota yang pembayarannya sudah masuk tidak bisa dibatalkan.");
+
+        await using var trx = await _db.Database.BeginTransactionAsync(ct);
+
+        foreach (var b in penjualan.Baris)
+        {
+            // Dicatat sebagai penyesuaian, bukan retur, supaya kartu stok
+            // membedakan "barang kembali" dari "nota ini tidak pernah ada".
+            await _stok.MasukAsync(penjualan.CabangId, b.ProdukId, b.QtyDasar, b.HppDasar,
+                "Penyesuaian", penjualan.Id, penjualan.Nomor,
+                $"Pembatalan nota {penjualan.Nomor}", ct);
+        }
+
+        if (piutang is not null) piutang.Status = "Batal";
+
+        penjualan.Status = "Batal";
+        penjualan.AlasanBatal = alasan.Trim();
+        penjualan.DibatalkanOleh = olehId;
+        penjualan.DibatalkanPada = DateTimeOffset.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+        await trx.CommitAsync(ct);
+
+        return await _db.Penjualan.Include(p => p.Baris).ThenInclude(b => b.Produk)
+            .Include(p => p.Pelanggan).Include(p => p.Kasir)
+            .FirstAsync(p => p.Id == penjualan.Id, ct);
+    }
+
     public static PenjualanDto KeDto(Penjualan p) => new(
         p.Id, p.Nomor, p.Waktu, p.Pelanggan?.Nama, p.Kasir?.Nama ?? "-", p.MetodeBayar,
         p.Subtotal, p.Diskon, p.Total, p.Dibayar, p.Kembalian, p.LabaKotor, p.JatuhTempo,
         p.Baris.Select(b => new BarisPenjualanDto(
             b.Produk?.Nama ?? "-", b.SatuanNama, b.Qty, b.HargaSatuan,
-            b.DiskonBaris, b.Subtotal, b.LabaKotor, b.SumberHarga)).ToList());
+            b.DiskonBaris, b.Subtotal, b.LabaKotor, b.SumberHarga)).ToList(),
+        p.Status, p.AlasanBatal);
 }
