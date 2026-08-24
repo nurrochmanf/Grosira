@@ -24,12 +24,14 @@ public class PenjualanController : ControllerBase
     [HttpPost("cek-harga")]
     public async Task<ActionResult<CekHargaResponse>> CekHarga(CekHargaRequest req, CancellationToken ct)
     {
-        var faktor = await _db.ProdukSatuan.AsNoTracking()
+        var satuan = await _db.ProdukSatuan.AsNoTracking()
             .Where(s => s.ProdukId == req.ProdukId && s.Nama == req.SatuanNama)
-            .Select(s => (decimal?)s.Faktor).FirstOrDefaultAsync(ct) ?? 1m;
+            .Select(s => new { s.Id, s.Faktor }).FirstOrDefaultAsync(ct);
 
+        var faktor = satuan?.Faktor ?? 1m;
         var qtyDasar = req.Qty * faktor;
-        var hasil = await _harga.HitungAsync(req.ProdukId, qtyDasar, req.PelangganId, faktor, ct);
+        var hasil = await _harga.HitungAsync(req.ProdukId, qtyDasar, req.PelangganId, faktor,
+            satuan?.Id, ct);
 
         return Ok(new CekHargaResponse(hasil.HargaSatuan, hasil.HargaDasar, qtyDasar,
             hasil.Sumber, hasil.KenaHargaMinimum));

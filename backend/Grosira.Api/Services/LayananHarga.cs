@@ -7,19 +7,32 @@ namespace Grosira.Api.Services;
 public record HasilHarga(
     decimal HargaDasar,      // harga per satuan dasar
     decimal HargaSatuan,     // harga per satuan yang dipakai kasir
-    string Sumber,           // Khusus | Level | Umum | Dasar
+    string Sumber,           // Khusus | Level | Umum | Dasar (+ " per <satuan>" bila terikat satuan)
     bool KenaHargaMinimum);
 
 /// <summary>
 /// Menentukan harga jual untuk satu baris transaksi.
 ///
-/// Urutan keutamaan aturan (dari paling spesifik):
-///   1. Harga khusus pelanggan tertentu
-///   2. Harga level pelanggan (Eceran/Grosir/Agen)
-///   3. Harga umum semua level
-///   4. Harga jual dasar pada master produk
-/// Di setiap tingkat, dipilih rentang kuantitas terbesar yang terpenuhi.
+/// Aturan dipilih menurut dua sumbu kekhususan sekaligus:
+///
+///   siapa yang membeli          apa satuannya
+///   ------------------          -------------
+///   1. pelanggan tertentu       a. satuan itu persis (mis. hanya berlaku untuk "dus")
+///   2. level pelanggan          b. satuan apa pun
+///   3. semua pelanggan
+///
+/// Urutannya: 1a, 1b, 2a, 2b, 3a, 3b, lalu harga jual dasar produk. Sumbu
+/// "siapa" selalu menang lebih dulu — harga khusus seorang pelanggan untuk
+/// satuan apa pun tetap mengalahkan harga dus yang berlaku umum, karena
+/// kesepakatan dengan orang tertentu memang dibuat untuk menimpa daftar harga.
+///
+/// Di setiap tingkat diambil rentang kuantitas terbesar yang terpenuhi.
 /// Harga tidak pernah turun di bawah harga minimum produk.
+///
+/// Sumbu satuan ada karena "beli banyak" dan "beli per dus" bukan hal yang
+/// sama di toko grosir: 24 pcs eceran dilayani satu per satu dari rak,
+/// sedangkan 1 dus diangkat sekali dari gudang. Sebelumnya perbedaan itu
+/// hanya bisa didekati lewat ambang kuantitas, yang menyamakan keduanya.
 /// </summary>
 public class LayananHarga
 {
@@ -28,7 +41,7 @@ public class LayananHarga
 
     public async Task<HasilHarga> HitungAsync(
         Guid produkId, decimal qtyDasar, Guid? pelangganId, decimal faktorSatuan,
-        CancellationToken ct = default)
+        Guid? satuanId = null, CancellationToken ct = default)
     {
         var produk = await _db.Produk.AsNoTracking().FirstOrDefaultAsync(p => p.Id == produkId, ct)
                      ?? throw new InvalidOperationException("Produk tidak ditemukan.");
@@ -48,6 +61,7 @@ public class LayananHarga
             .Where(a => a.ProdukId == produkId
                         && a.Aktif
                         && a.QtyMinDasar <= qtyDasar
+                        && (a.SatuanId == null || a.SatuanId == satuanId)
                         && (a.BerlakuMulai == null || a.BerlakuMulai <= hariIni)
                         && (a.BerlakuSampai == null || a.BerlakuSampai >= hariIni))
             .ToListAsync(ct);
@@ -55,21 +69,31 @@ public class LayananHarga
         decimal hargaDasar = produk.HargaJualDasar;
         string sumber = "Dasar";
 
-        var khusus = kandidat
-            .Where(a => pelangganId != null && a.PelangganId == pelangganId)
-            .OrderByDescending(a => a.QtyMinDasar).FirstOrDefault();
+        // Diperiksa berurutan; yang pertama ketemu langsung dipakai.
+        var jenjang = new (Func<AturanHarga, bool> Cocok, string Nama)[]
+        {
+            (a => pelangganId != null && a.PelangganId == pelangganId && a.SatuanId != null, "Khusus"),
+            (a => pelangganId != null && a.PelangganId == pelangganId && a.SatuanId == null, "Khusus"),
+            (a => a.PelangganId == null && levelId != null && a.LevelHargaId == levelId && a.SatuanId != null, "Level"),
+            (a => a.PelangganId == null && levelId != null && a.LevelHargaId == levelId && a.SatuanId == null, "Level"),
+            (a => a.PelangganId == null && a.LevelHargaId == null && a.SatuanId != null, "Umum"),
+            (a => a.PelangganId == null && a.LevelHargaId == null && a.SatuanId == null, "Umum")
+        };
 
-        var perLevel = kandidat
-            .Where(a => a.PelangganId == null && levelId != null && a.LevelHargaId == levelId)
-            .OrderByDescending(a => a.QtyMinDasar).FirstOrDefault();
+        foreach (var (cocok, nama) in jenjang)
+        {
+            var pilih = kandidat.Where(cocok)
+                .OrderByDescending(a => a.QtyMinDasar)
+                .FirstOrDefault();
 
-        var umum = kandidat
-            .Where(a => a.PelangganId == null && a.LevelHargaId == null)
-            .OrderByDescending(a => a.QtyMinDasar).FirstOrDefault();
+            if (pilih is null) continue;
 
-        if (khusus is not null)      { hargaDasar = khusus.HargaDasar;  sumber = "Khusus"; }
-        else if (perLevel is not null) { hargaDasar = perLevel.HargaDasar; sumber = "Level"; }
-        else if (umum is not null)     { hargaDasar = umum.HargaDasar;     sumber = "Umum"; }
+            hargaDasar = pilih.HargaDasar;
+            // Ditandai supaya kasir tahu harga ini muncul karena satuannya,
+            // bukan karena kebetulan jumlahnya banyak.
+            sumber = pilih.SatuanId != null ? $"{nama} per satuan" : nama;
+            break;
+        }
 
         bool kenaMinimum = false;
         if (produk.HargaMinimum > 0 && hargaDasar < produk.HargaMinimum)

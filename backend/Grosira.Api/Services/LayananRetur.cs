@@ -162,9 +162,12 @@ public class LayananRetur
 
         // Sebelum barang diterima, stok belum bergerak dan hutang belum lahir —
         // yang perlu dilakukan adalah membatalkan pesanan, bukan meretur.
-        if (pembelian.Status != "Diterima")
+        // "Sebagian" ikut diterima: barang yang sudah datang boleh dikembalikan
+        // walaupun sisa pesanannya masih dalam perjalanan.
+        if (pembelian.Status != "Diterima" && pembelian.Status != "Sebagian")
             throw new InvalidOperationException(
-                $"Pesanan {pembelian.Nomor} belum berstatus Diterima, jadi belum ada barang yang bisa dikembalikan.");
+                $"Pesanan {pembelian.Nomor} belum ada barang yang diterima, jadi belum ada yang bisa dikembalikan. " +
+                "Pesanan yang tidak jadi dibatalkan, bukan diretur.");
 
         var sudah = await SudahDireturPembelianAsync(pembelian.Id, ct);
 
@@ -190,11 +193,13 @@ public class LayananRetur
             var asal = pembelian.Baris.FirstOrDefault(b => b.Id == barisId)
                 ?? throw new InvalidOperationException("Baris yang diretur bukan bagian dari pesanan ini.");
 
-            var sisa = asal.Qty - (sudah.TryGetValue(asal.Id, out var s) ? s : 0);
+            // Batasnya adalah yang sudah benar-benar tiba, bukan yang dipesan:
+            // barang yang belum datang tidak mungkin dikembalikan.
+            var sisa = asal.QtyDiterima - (sudah.TryGetValue(asal.Id, out var s) ? s : 0);
             if (qty > sisa)
                 throw new InvalidOperationException(
-                    $"{asal.Produk?.Nama} hanya bisa diretur {sisa:0.###} {asal.SatuanNama}; " +
-                    $"sisanya sudah pernah dikembalikan.");
+                    $"{asal.Produk?.Nama} hanya bisa diretur {sisa:0.###} {asal.SatuanNama} — " +
+                    $"dari {asal.QtyDiterima:0.###} yang sudah diterima, sisanya sudah pernah dikembalikan.");
 
             var qtyDasar = qty * asal.Faktor;
             var subtotal = Math.Round(asal.HargaSatuan * qty, 2, MidpointRounding.AwayFromZero);
@@ -228,18 +233,30 @@ public class LayananRetur
         // Barang yang dikembalikan mengurangi kewajiban bayar. Yang dipotong hanya
         // sebatas tagihan yang belum dibayar; bila hutangnya sudah lunas, penggantian
         // uangnya menjadi urusan kesepakatan dengan pemasok dan dicatat di luar sistem.
-        var hutang = await _db.Hutang
-            .FirstOrDefaultAsync(h => h.PembelianId == pembelian.Id && h.Status != "Batal", ct);
+        // Satu pesanan yang datang bertahap punya beberapa tagihan. Potongannya
+        // dijatuhkan pada yang paling dekat jatuh tempo lebih dulu, karena itu
+        // yang paling cepat menjadi tunggakan bila dibiarkan.
+        var daftarHutang = await _db.Hutang
+            .Where(h => h.PembelianId == pembelian.Id && h.Status != "Batal")
+            .OrderBy(h => h.JatuhTempo).ThenBy(h => h.Tanggal)
+            .ToListAsync(ct);
 
-        if (hutang is not null)
+        var belumTerpotong = total;
+
+        foreach (var hutang in daftarHutang)
         {
+            if (belumTerpotong <= 0) break;
+
             var sisaTagihan = Math.Max(0, hutang.Jumlah - hutang.Terbayar);
-            var potong = Math.Min(total, sisaTagihan);
+            if (sisaTagihan <= 0) continue;
+
+            var potong = Math.Min(belumTerpotong, sisaTagihan);
 
             hutang.Jumlah -= potong;
             if (hutang.Terbayar >= hutang.Jumlah) hutang.Status = "Lunas";
 
-            retur.MengurangiHutang = potong;
+            retur.MengurangiHutang += potong;
+            belumTerpotong -= potong;
         }
 
         _db.ReturPembelian.Add(retur);

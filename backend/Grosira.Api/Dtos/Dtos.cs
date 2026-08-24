@@ -32,7 +32,11 @@ public record SimpanPemasokRequest(string Kode, string Nama, string? Telepon, st
     int TempoHari, bool Aktif);
 
 // ---------- Produk ----------
-public record SatuanDto(string Nama, decimal Faktor, string? Barcode, int Urutan);
+/// <summary>
+/// Id hanya terisi saat dibaca dari server; permintaan simpan produk boleh
+/// mengirimnya kosong. Dipakai aturan harga untuk menunjuk satuan tertentu.
+/// </summary>
+public record SatuanDto(string Nama, decimal Faktor, string? Barcode, int Urutan, Guid? Id = null);
 
 public record ProdukDto(
     Guid Id, string Kode, string? Barcode, string Nama, string? Kategori, Guid? KategoriId,
@@ -194,3 +198,89 @@ public record ReturPenjualanDto(Guid Id, string Nomor, string NomorNota, DateTim
 public record ReturPembelianDto(Guid Id, string Nomor, string NomorPembelian, string Pemasok,
     DateOnly Tanggal, string? Alasan, decimal Total, decimal MengurangiHutang,
     List<BarisReturDto> Baris);
+
+// ---------- Kelola harga ----------
+public record LevelHargaDto(Guid Id, string Nama, int Urutan, int JumlahAturan);
+public record SimpanLevelHargaRequest(string Nama, int Urutan);
+
+/// <summary>
+/// Satu aturan harga apa adanya. HargaDasar selalu per satuan dasar;
+/// HargaSatuan adalah angka yang sama dikalikan faktor, yaitu bentuk yang
+/// dibaca dan diketik orang ("Rp 150.000 per dus").
+/// </summary>
+public record AturanHargaDto(
+    Guid Id, Guid ProdukId, string Produk, string SatuanDasar,
+    Guid? SatuanId, string? SatuanNama, decimal Faktor,
+    Guid? LevelHargaId, string? LevelHarga,
+    Guid? PelangganId, string? Pelanggan,
+    decimal QtyMinDasar, decimal QtyMinSatuan,
+    decimal HargaDasar, decimal HargaSatuan,
+    DateOnly? BerlakuMulai, DateOnly? BerlakuSampai, bool Aktif);
+
+/// <summary>
+/// Qty dan harga dikirim dalam satuan yang dipilih, bukan satuan dasar —
+/// yang mengetik memikirkan "1 dus", bukan "24 pcs". Pembagian ke satuan
+/// dasar dikerjakan server supaya tidak ada dua tempat yang membulatkan.
+/// </summary>
+public record SimpanAturanHargaRequest(
+    Guid ProdukId, Guid? SatuanId, Guid? LevelHargaId, Guid? PelangganId,
+    decimal QtyMinSatuan, decimal HargaSatuan,
+    DateOnly? BerlakuMulai, DateOnly? BerlakuSampai, bool Aktif);
+
+/// <summary>Perbandingan harga tiap satuan pada satu kuantitas, untuk pratinjau.</summary>
+public record SimulasiHargaBarisDto(string SatuanNama, decimal Faktor, decimal Qty,
+    decimal HargaSatuan, decimal HargaPerSatuanDasar, string Sumber, bool KenaHargaMinimum);
+
+// ---------- Penerimaan barang ----------
+public record BarisPembelianDto(Guid BarisId, Guid ProdukId, string Produk, string SatuanNama,
+    decimal Faktor, decimal Qty, decimal QtyDiterima, decimal SisaQty,
+    decimal HargaSatuan, decimal Subtotal, string? BatchKode, DateOnly? Kedaluwarsa);
+
+public record PembelianDetailDto(Guid Id, string Nomor, Guid PemasokId, string Pemasok,
+    DateOnly Tanggal, string Status, decimal Total, DateOnly? JatuhTempo, string? Catatan,
+    string? AlasanBatal, bool BisaDiubah, List<BarisPembelianDto> Baris,
+    List<PenerimaanDto> Penerimaan);
+
+public record UbahPembelianRequest(Guid PemasokId, DateOnly? Tanggal, string? Catatan,
+    List<BarisPembelianRequest> Baris);
+
+public record BatalkanPembelianRequest(string Alasan);
+
+public record BarisTerimaRequest(Guid BarisId, decimal Qty, string? BatchKode, DateOnly? Kedaluwarsa);
+
+public record TerimaPembelianRequest(DateOnly? Tanggal, string? NomorSuratJalan, string? Catatan,
+    List<BarisTerimaRequest> Baris);
+
+public record BarisPenerimaanDto(string Produk, string SatuanNama, decimal Qty,
+    decimal HargaSatuan, decimal Subtotal);
+
+public record PenerimaanDto(Guid Id, string Nomor, string NomorPembelian, string Pemasok,
+    DateOnly Tanggal, string? NomorSuratJalan, decimal Total, string? Catatan,
+    List<BarisPenerimaanDto> Baris);
+
+// ---------- Pengiriman (surat jalan) ----------
+/// <summary>Satu baris nota beserta sisa kuantitas yang belum pernah dikirim.</summary>
+public record BarisSumberKirimDto(Guid BarisId, Guid ProdukId, string Produk, string SatuanNama,
+    decimal Faktor, decimal Qty, decimal QtyDikirim, decimal SisaQty);
+
+public record SumberPengirimanDto(Guid PenjualanId, string Nomor, DateTimeOffset Waktu,
+    string? Pelanggan, string? Alamat, decimal Total, List<BarisSumberKirimDto> Baris);
+
+public record BuatPengirimanRequest(Guid PenjualanId, DateOnly? Tanggal, string? AlamatKirim,
+    string? Sopir, string? Kendaraan, string? Catatan, List<BarisReturRequest> Baris);
+
+public record UbahStatusPengirimanRequest(string Status, string? Penerima, string? Catatan);
+
+public record BatalkanPengirimanRequest(string Alasan);
+
+public record BarisPengirimanDto(string Produk, string SatuanNama, decimal Qty);
+
+public record PengirimanDto(Guid Id, string Nomor, Guid PenjualanId, string NomorNota,
+    DateOnly Tanggal, string Status, string? Pelanggan, string? Telepon, string? AlamatKirim,
+    string? Sopir, string? Kendaraan, string? Catatan, string? Penerima,
+    DateTimeOffset? DikirimPada, DateTimeOffset? DiterimaPada, string? AlasanBatal,
+    string Cabang, List<BarisPengirimanDto> Baris);
+
+/// <summary>Nota yang barangnya belum seluruhnya dibuatkan surat jalan.</summary>
+public record NotaBelumKirimDto(Guid PenjualanId, string Nomor, DateTimeOffset Waktu,
+    string? Pelanggan, string? Alamat, decimal Total, decimal SisaBarisBelumKirim);

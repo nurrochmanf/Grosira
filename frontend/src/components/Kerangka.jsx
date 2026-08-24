@@ -15,6 +15,8 @@ const MENU = [
   { ke: '/pelanggan', label: 'Pelanggan', ikon: 'bi-people' },
   { ke: '/pemasok', label: 'Pemasok', ikon: 'bi-truck-front' },
   { ke: '/pembelian', label: 'Pembelian', ikon: 'bi-truck' },
+  { ke: '/pengiriman', label: 'Pengiriman', ikon: 'bi-box-arrow-right' },
+  { ke: '/harga', label: 'Harga', ikon: 'bi-tags' },
   { ke: '/piutang', label: 'Piutang', ikon: 'bi-journal-text' },
   { ke: '/hutang', label: 'Hutang', ikon: 'bi-cash-stack' },
   { ke: '/laporan', label: 'Laporan', ikon: 'bi-graph-up' },

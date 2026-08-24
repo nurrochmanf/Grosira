@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Grosira.Api/Grosira.Api.csproj" />
+    <Project Path="backend/Grosira.Tests/Grosira.Tests.csproj" />
+  </Folder>
+</Solution>

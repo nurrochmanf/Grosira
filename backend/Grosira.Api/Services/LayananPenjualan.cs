@@ -92,7 +92,8 @@ public class LayananPenjualan
             }
             else
             {
-                var hasil = await _harga.HitungAsync(produk.Id, qtyDasar, req.PelangganId, faktor, ct);
+                var hasil = await _harga.HitungAsync(produk.Id, qtyDasar, req.PelangganId, faktor,
+                    satuan?.Id, ct);
                 hargaSatuan = hasil.HargaSatuan;
                 sumber = hasil.Sumber;
             }

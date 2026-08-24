@@ -101,11 +101,14 @@ public class ReturController : ControllerBase
             .Where(h => h.PembelianId == p.Id && h.Status != "Batal")
             .SumAsync(h => (decimal?)(h.Jumlah - h.Terbayar), ct) ?? 0;
 
+        // Yang bisa dikembalikan adalah yang sudah benar-benar tiba, bukan yang
+        // dipesan. Pesanan yang datang separuh hanya menyisakan separuh itu
+        // untuk diretur; sisanya belum pernah ada di gudang.
         var baris = p.Baris.Select(b =>
         {
             var diretur = sudah.TryGetValue(b.Id, out var q) ? q : 0;
             return new BarisSumberReturDto(b.Id, b.ProdukId, b.Produk?.Nama ?? "-", b.SatuanNama,
-                b.Qty, diretur, b.Qty - diretur, b.HargaSatuan);
+                b.QtyDiterima, diretur, Math.Max(0, b.QtyDiterima - diretur), b.HargaSatuan);
         }).ToList();
 
         return Ok(new SumberReturPembelianDto(p.Id, p.Nomor, p.Pemasok?.Nama ?? "-",

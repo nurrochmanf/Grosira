@@ -19,6 +19,8 @@ builder.Services.AddScoped<LayananPenomoran>();
 builder.Services.AddScoped<LayananPenjualan>();
 builder.Services.AddScoped<LayananShift>();
 builder.Services.AddScoped<LayananRetur>();
+builder.Services.AddScoped<LayananPembelian>();
+builder.Services.AddScoped<LayananPengiriman>();
 builder.Services.AddSingleton<LayananToken>();
 
 builder.Services.AddControllers()

@@ -100,6 +100,8 @@ public class AturanHarga
     public Guid ProdukId { get; set; }
     public Guid? LevelHargaId { get; set; }
     public Guid? PelangganId { get; set; }
+    /// <summary>Satuan yang harus dipakai agar aturan ini berlaku. NULL = satuan apa pun.</summary>
+    public Guid? SatuanId { get; set; }
     public decimal QtyMinDasar { get; set; }
     public decimal HargaDasar { get; set; }
     public DateOnly? BerlakuMulai { get; set; }
@@ -125,11 +127,14 @@ public class Pembelian
     public Guid CabangId { get; set; }
     public Guid PemasokId { get; set; }
     public DateOnly Tanggal { get; set; }
-    public string Status { get; set; } = "Draft";   // Draft | Dipesan | Diterima | Batal
+    public string Status { get; set; } = "Draft";   // Draft | Dipesan | Sebagian | Diterima | Batal
     public DateOnly? JatuhTempo { get; set; }
     public decimal Total { get; set; }
     public decimal Terbayar { get; set; }
     public string? Catatan { get; set; }
+    public string? AlasanBatal { get; set; }
+    public Guid? DibatalkanOleh { get; set; }
+    public DateTimeOffset? DibatalkanPada { get; set; }
     public Guid? DibuatOleh { get; set; }
     public DateTimeOffset DibuatPada { get; set; }
 
@@ -146,6 +151,9 @@ public class PembelianBaris
     public decimal Faktor { get; set; } = 1;
     public decimal Qty { get; set; }
     public decimal QtyDasar { get; set; }
+    /// <summary>Berapa yang sudah benar-benar tiba dari baris ini, dalam satuan pesanan.</summary>
+    public decimal QtyDiterima { get; set; }
+    public decimal QtyDasarDiterima { get; set; }
     public decimal HargaSatuan { get; set; }
     public decimal Subtotal { get; set; }
     public string? BatchKode { get; set; }
@@ -282,6 +290,8 @@ public class Hutang
     public Guid Id { get; set; }
     public Guid PemasokId { get; set; }
     public Guid PembelianId { get; set; }
+    /// <summary>Kedatangan barang yang melahirkan tagihan ini. NULL pada hutang lama.</summary>
+    public Guid? PenerimaanId { get; set; }
     public DateOnly Tanggal { get; set; }
     public DateOnly JatuhTempo { get; set; }
     public decimal Jumlah { get; set; }
@@ -289,6 +299,7 @@ public class Hutang
     public string Status { get; set; } = "Terbuka";
     public Pemasok? Pemasok { get; set; }
     public Pembelian? Pembelian { get; set; }
+    public Penerimaan? Penerimaan { get; set; }
     public List<HutangPembayaran> Pembayaran { get; set; } = new();
 }
 
@@ -427,5 +438,91 @@ public class ReturPembelianBaris
     public decimal QtyDasar { get; set; }
     public decimal HargaSatuan { get; set; }
     public decimal Subtotal { get; set; }
+    public Produk? Produk { get; set; }
+}
+
+// ------------------------------------------------------------
+// Penerimaan barang: satu kedatangan atas sebuah pesanan pembelian.
+// Satu pesanan boleh datang berkali-kali, dan tiap kedatangan melahirkan
+// hutangnya sendiri karena kewajiban bayar mengikuti barang yang tiba.
+// ------------------------------------------------------------
+public class Penerimaan
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid PembelianId { get; set; }
+    public DateOnly Tanggal { get; set; }
+    /// <summary>Nomor surat jalan pemasok, untuk mencocokkan dengan kertas dari sopir.</summary>
+    public string? NomorSuratJalan { get; set; }
+    public decimal Total { get; set; }
+    public string? Catatan { get; set; }
+    public Guid? DibuatOleh { get; set; }
+    public DateTimeOffset DibuatPada { get; set; }
+
+    public Pembelian? Pembelian { get; set; }
+    public List<PenerimaanBaris> Baris { get; set; } = new();
+}
+
+public class PenerimaanBaris
+{
+    public Guid Id { get; set; }
+    public Guid PenerimaanId { get; set; }
+    public Guid PembelianBarisId { get; set; }
+    public Guid ProdukId { get; set; }
+    public string SatuanNama { get; set; } = "pcs";
+    public decimal Faktor { get; set; } = 1;
+    public decimal Qty { get; set; }
+    public decimal QtyDasar { get; set; }
+    public decimal HargaSatuan { get; set; }
+    public decimal Subtotal { get; set; }
+    public string? BatchKode { get; set; }
+    public DateOnly? Kedaluwarsa { get; set; }
+    public Produk? Produk { get; set; }
+}
+
+// ------------------------------------------------------------
+// Surat jalan: bukti barang berpindah tangan ke pelanggan.
+// Tidak menyentuh stok - barang sudah keluar saat nota dibuat.
+// ------------------------------------------------------------
+public class Pengiriman
+{
+    public Guid Id { get; set; }
+    public string Nomor { get; set; } = "";
+    public Guid CabangId { get; set; }
+    public Guid PenjualanId { get; set; }
+    public DateOnly Tanggal { get; set; }
+    public string Status { get; set; } = "Disiapkan";  // Disiapkan | Dikirim | Diterima | Batal
+    public string? AlamatKirim { get; set; }
+    public string? Sopir { get; set; }
+    public string? Kendaraan { get; set; }
+    public string? Catatan { get; set; }
+
+    public DateTimeOffset? DikirimPada { get; set; }
+    public DateTimeOffset? DiterimaPada { get; set; }
+    /// <summary>Nama orang yang menerima di tempat; sering bukan pemilik toko.</summary>
+    public string? Penerima { get; set; }
+
+    public string? AlasanBatal { get; set; }
+    public Guid? DibatalkanOleh { get; set; }
+    public DateTimeOffset? DibatalkanPada { get; set; }
+
+    public Guid? DibuatOleh { get; set; }
+    public DateTimeOffset DibuatPada { get; set; }
+
+    public Penjualan? Penjualan { get; set; }
+    public List<PengirimanBaris> Baris { get; set; } = new();
+}
+
+public class PengirimanBaris
+{
+    public Guid Id { get; set; }
+    public Guid PengirimanId { get; set; }
+    public Guid PenjualanBarisId { get; set; }
+    public Guid ProdukId { get; set; }
+    public string SatuanNama { get; set; } = "pcs";
+    public decimal Faktor { get; set; } = 1;
+    public decimal Qty { get; set; }
+    public decimal QtyDasar { get; set; }
     public Produk? Produk { get; set; }
 }

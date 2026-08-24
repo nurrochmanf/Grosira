@@ -114,6 +114,26 @@ body {
   vertical-align: middle;
 }
 
+/* Satu barang bisa dijual dalam beberapa satuan sekaligus (1 dus + 5 pcs).
+   Baris-barisnya dikelompokkan di bawah satu kepala supaya terbaca sebagai
+   satu barang, bukan sebagai pindaian yang terulang. */
+.kepala-kelompok td {
+  background: var(--abu);
+  border-top: 2px solid var(--garis);
+  padding-top: 0.5rem;
+  padding-bottom: 0.4rem;
+}
+
+/* Garis penuntun di tepi kiri: menandai sejauh mana kelompok berlanjut. */
+.baris-satuan td:first-child {
+  border-left: 3px solid var(--garis);
+}
+
+.penanda-satuan {
+  font-family: monospace;
+  color: #9aa7b8;
+}
+
 .total-besar {
   font-size: 2.1rem;
   font-weight: 800;

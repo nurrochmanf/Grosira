@@ -24,6 +24,9 @@ import Struk from './pages/Struk'
 import Shift from './pages/Shift'
 import Retur from './pages/Retur'
 import Pengguna from './pages/Pengguna'
+import Harga from './pages/Harga'
+import Pengiriman from './pages/Pengiriman'
+import SuratJalan from './pages/SuratJalan'
 import { ambilToken } from './lib/api'
 
 function Terlindungi({ children }) {
@@ -40,6 +43,14 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           element={
             <Terlindungi>
               <Struk />
+            </Terlindungi>
+          }
+        />
+        <Route
+          path="/surat-jalan/:id"
+          element={
+            <Terlindungi>
+              <SuratJalan />
             </Terlindungi>
           }
         />
@@ -63,6 +74,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="pelanggan" element={<Pelanggan />} />
           <Route path="pemasok" element={<Pemasok />} />
           <Route path="pembelian" element={<Pembelian />} />
+          <Route path="pengiriman" element={<Pengiriman />} />
+          <Route path="harga" element={<Harga />} />
           <Route path="piutang" element={<Piutang />} />
           <Route path="hutang" element={<Hutang />} />
           <Route path="laporan" element={<Laporan />} />

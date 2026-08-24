@@ -132,5 +132,5 @@ public class ProdukController : ControllerBase
         p.Id, p.Kode, p.Barcode, p.Nama, p.Kategori?.Nama, p.KategoriId, p.SatuanDasar,
         p.HargaJualDasar, p.HargaMinimum, p.HargaPokokRata, p.TitikPesanUlang,
         stokDasar, p.Aktif,
-        p.Satuan.OrderBy(s => s.Urutan).Select(s => new SatuanDto(s.Nama, s.Faktor, s.Barcode, s.Urutan)).ToList());
+        p.Satuan.OrderBy(s => s.Urutan).Select(s => new SatuanDto(s.Nama, s.Faktor, s.Barcode, s.Urutan, s.Id)).ToList());
 }
